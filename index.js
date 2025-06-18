@@ -37,13 +37,29 @@ run().catch(console.dir);
 // POST /recipes - To add a new recipe
 app.post('/recipes', async (req, res) => {
   try {
-    const recipeData = req.body; // Get the recipe data from the request body
+    const { userId, ...recipeData } = req.body; // Get userId and recipe data from request body
 
-    const db = client.db('recipesDB'); // Change the database name as needed
-    const collection = db.collection('recipes'); // Collection to store recipes
+    // Fetch the user details from the 'users' collection using userId
+    const db = client.db('recipesDB');
+    const usersCollection = db.collection('users');
+    
+    // Find the user by userId
+    const user = await usersCollection.findOne({ userId });
+
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+
+    // Add userName to the recipe data (from MongoDB user details)
+    const newRecipe = {
+      ...recipeData,
+      userName: user.displayName, // Add the userName to the recipe data from MongoDB
+      userId: user.uid,
+    };
 
     // Insert the new recipe into MongoDB
-    const result = await collection.insertOne(recipeData);
+    const recipesCollection = db.collection('recipes');
+    const result = await recipesCollection.insertOne(newRecipe);
     
     // Respond with success
     res.status(201).json({ insertedId: result.insertedId });
