@@ -1,8 +1,9 @@
 
+
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ObjectId, ServerApiVersion } = require('mongodb'); // Import ObjectId for querying
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -66,6 +67,32 @@ app.get('/recipes', async (req, res) => {
   } catch (error) {
     console.error('Error fetching recipes:', error);
     res.status(500).json({ error: 'Something went wrong' });
+  }
+});
+
+// GET /recipes/:id - To fetch a specific recipe by ID
+app.get('/recipes/:id', async (req, res) => {
+  const recipeId = req.params.id;
+  
+  try {
+    const db = client.db('recipesDB');
+    const collection = db.collection('recipes');
+    
+    // Convert the string id to an ObjectId
+    const objectId = new ObjectId(recipeId);
+    
+    // Fetch the recipe by its ObjectId
+    const recipe = await collection.findOne({ _id: objectId });
+    
+    if (!recipe) {
+      return res.status(404).json({ error: 'Recipe not found' });
+    }
+    
+    // Send the recipe as a JSON response
+    res.status(200).json(recipe);
+  } catch (error) {
+    console.error('Error fetching recipe by ID:', error);
+    res.status(500).json({ error: 'Server error' });
   }
 });
 
