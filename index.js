@@ -33,18 +33,43 @@ async function run() {
   }
 }
 run().catch(console.dir);
+// POST /users - To save user data to the database
+app.post('/users', async (req, res) => {
+  try {
+    const userData = req.body; // Get the user data from the request body
 
-// POST /recipes - To add a new recipe
+    const db = client.db('recipesDB'); // Change the database name as needed
+    const collection = db.collection('users'); // Collection to store user data
+
+    // Check if the user already exists based on their uid
+    const existingUser = await collection.findOne({ uid: userData.uid });
+
+    if (existingUser) {
+      return res.status(400).json({ error: 'User already exists.' });
+    }
+
+    // Insert the new user data into MongoDB
+    const result = await collection.insertOne(userData);
+    
+    // Respond with success
+    res.status(201).json({ insertedId: result.insertedId });
+  } catch (error) {
+    console.error('Error saving user data:', error);
+    res.status(500).json({ error: 'Something went wrong' });
+  }
+});
+
 app.post('/recipes', async (req, res) => {
   try {
-    const { userId, ...recipeData } = req.body; // Get userId and recipe data from request body
+    const { userId, ...recipeData } = req.body;
+    console.log("Received new recipe data:", req.body); // Log incoming request body
 
     // Fetch the user details from the 'users' collection using userId
     const db = client.db('recipesDB');
     const usersCollection = db.collection('users');
     
     // Find the user by userId
-    const user = await usersCollection.findOne({ userId });
+    const user = await usersCollection.findOne({ uid: userId });
 
     if (!user) {
       return res.status(400).json({ error: 'User not found' });
@@ -53,7 +78,7 @@ app.post('/recipes', async (req, res) => {
     // Add userName to the recipe data (from MongoDB user details)
     const newRecipe = {
       ...recipeData,
-      userName: user.displayName, // Add the userName to the recipe data from MongoDB
+      userName: user.displayName,
       userId: user.uid,
     };
 
@@ -61,10 +86,41 @@ app.post('/recipes', async (req, res) => {
     const recipesCollection = db.collection('recipes');
     const result = await recipesCollection.insertOne(newRecipe);
     
+    console.log("Recipe inserted successfully with ID:", result.insertedId); // Log successful insertion
+    
     // Respond with success
     res.status(201).json({ insertedId: result.insertedId });
   } catch (error) {
-    console.error('Error adding recipe:', error);
+    console.error('Error adding recipe:', error); // Log any error that occurs
+    res.status(500).json({ error: 'Something went wrong' });
+  }
+});
+
+
+app.put('/recipes/:id', async (req, res) => {
+  const { id } = req.params;
+  const { likeCount } = req.body; // Get the new likeCount from the request body
+
+  try {
+    const db = client.db('recipesDB');
+    const collection = db.collection('recipes');
+
+    // Convert the string id to an ObjectId
+    const objectId = new ObjectId(id);
+
+    // Update the like count for the recipe
+    const result = await collection.updateOne(
+      { _id: objectId },
+      { $set: { likeCount: likeCount } }
+    );
+
+    if (result.modifiedCount > 0) {
+      res.status(200).json({ message: 'Recipe updated successfully' });
+    } else {
+      res.status(404).json({ error: 'Recipe not found' });
+    }
+  } catch (error) {
+    console.error('Error updating like count:', error);
     res.status(500).json({ error: 'Something went wrong' });
   }
 });
