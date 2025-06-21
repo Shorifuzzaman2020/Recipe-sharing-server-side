@@ -238,7 +238,3 @@ app.get('/recipes/:id', async (req, res) => {
     res.status(500).json({ error: 'Server error' });
   }
 });
-
-app.listen(port, () => {
-  console.log(`Recipe server is running on port ${port}`);
-});
