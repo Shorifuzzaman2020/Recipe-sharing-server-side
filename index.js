@@ -178,7 +178,45 @@ app.delete('/recipes/:id', async (req, res) => {
 });
 
 // Add PUT endpoint for updating recipes
+app.put('/recipes/update/:id', async (req, res) => {
+    const { id } = req.params;
+    const updateData = req.body;
+    
+    try {
+        const db = client.db('recipesDB');
+        const collection = db.collection('recipes');
+        const objectId = new ObjectId(id);
 
+        // First verify the user owns the recipe
+        const recipe = await collection.findOne({ _id: objectId });
+        
+        if (!recipe) {
+            return res.status(404).json({ error: 'Recipe not found' });
+        }
+        
+        if (recipe.userId !== updateData.userId) {
+            return res.status(403).json({ error: 'Unauthorized to update this recipe' });
+        }
+
+        // Remove userId from update data to prevent changing ownership
+        delete updateData.userId;
+        
+        // Update the recipe
+        const result = await collection.updateOne(
+            { _id: objectId },
+            { $set: updateData }
+        );
+
+        if (result.modifiedCount > 0) {
+            res.status(200).json({ message: 'Recipe updated successfully' });
+        } else {
+            res.status(404).json({ error: 'Recipe not found or no changes made' });
+        }
+    } catch (error) {
+        console.error('Error updating recipe:', error);
+        res.status(500).json({ error: 'Something went wrong' });
+    }
+});
 // GET /recipes/:id - Fetch specific recipe
 app.get('/recipes/:id', async (req, res) => {
   const recipeId = req.params.id;
