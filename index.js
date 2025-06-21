@@ -232,6 +232,7 @@
 // });
 
 
+
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
@@ -252,7 +253,7 @@ const client = new MongoClient(uri, {
   }
 });
 
-// Comment out the MongoDB connection commands
+// Step 1: Commented out the MongoDB connection commands
 // await client.connect();
 // await client.db("admin").command({ ping: 1 });
 // await client.close();
@@ -283,12 +284,12 @@ app.post('/users', async (req, res) => {
 // POST /recipes - Add new recipe (FIXED)
 app.post('/recipes', async (req, res) => {
   try {
-    const { userId, ...recipeData } = req.body; // Changed from userId to uid
+    const { userId, ...recipeData } = req.body;
 
     const db = client.db('recipesDB');
     const usersCollection = db.collection('users');
     
-    const user = await usersCollection.findOne({ uid : userId }); // Lookup by uid
+    const user = await usersCollection.findOne({ uid : userId });
 
     if (!user) {
       return res.status(400).json({ error: 'User not found' });
@@ -297,7 +298,7 @@ app.post('/recipes', async (req, res) => {
     const newRecipe = {
       ...recipeData,
       userName: user.displayName,
-      userId: user.uid, // Consistent naming
+      userId: user.uid,
       createdAt: new Date().toISOString()
     };
 
@@ -465,4 +466,8 @@ app.get('/recipes/:id', async (req, res) => {
     console.error('Error fetching recipe by ID:', error);
     res.status(500).json({ error: 'Server error' });
   }
+});
+
+app.listen(port, () => {
+  console.log(`Server is running on port ${port}`);
 });
