@@ -253,12 +253,24 @@ const client = new MongoClient(uri, {
   }
 });
 
-// Step 1: Commented out the MongoDB connection commands
-// await client.connect();
-// await client.db("admin").command({ ping: 1 });
-// await client.close();
+// Database connection and server startup
+async function startServer() {
+  try {
+    // Connect to MongoDB
+    await client.connect();
+    console.log("Connected to MongoDB");
+    
+    // Start Express server
+    app.listen(port, () => {
+      console.log(`Server is running on port: ${port}`);
+    });
+  } catch (error) {
+    console.error("Failed to connect to MongoDB", error);
+    process.exit(1);
+  }
+}
 
-run().catch(console.dir);
+startServer();
 
 // POST /users - Save user data
 app.post('/users', async (req, res) => {
@@ -281,7 +293,7 @@ app.post('/users', async (req, res) => {
   }
 });
 
-// POST /recipes - Add new recipe (FIXED)
+// POST /recipes - Add new recipe
 app.post('/recipes', async (req, res) => {
   try {
     const { userId, ...recipeData } = req.body;
@@ -370,17 +382,16 @@ app.get('/recipes/all', async (req, res) => {
   }
 });
 
-// Add DELETE endpoint for recipes
+// DELETE /recipes/:id - Delete recipe
 app.delete('/recipes/:id', async (req, res) => {
     const { id } = req.params;
-    const { userId } = req.body; // Get userId from request body
+    const { userId } = req.body;
     
     try {
         const db = client.db('recipesDB');
         const collection = db.collection('recipes');
         const objectId = new ObjectId(id);
 
-        // First verify the user owns the recipe
         const recipe = await collection.findOne({ _id: objectId });
         
         if (!recipe) {
@@ -391,7 +402,6 @@ app.delete('/recipes/:id', async (req, res) => {
             return res.status(403).json({ error: 'Unauthorized to delete this recipe' });
         }
 
-        // Delete the recipe
         const result = await collection.deleteOne({ _id: objectId });
         
         if (result.deletedCount > 0) {
@@ -405,7 +415,7 @@ app.delete('/recipes/:id', async (req, res) => {
     }
 });
 
-// Add PUT endpoint for updating recipes
+// PUT /recipes/update/:id - Update recipe
 app.put('/recipes/update/:id', async (req, res) => {
     const { id } = req.params;
     const updateData = req.body;
@@ -415,7 +425,6 @@ app.put('/recipes/update/:id', async (req, res) => {
         const collection = db.collection('recipes');
         const objectId = new ObjectId(id);
 
-        // First verify the user owns the recipe
         const recipe = await collection.findOne({ _id: objectId });
         
         if (!recipe) {
@@ -426,10 +435,8 @@ app.put('/recipes/update/:id', async (req, res) => {
             return res.status(403).json({ error: 'Unauthorized to update this recipe' });
         }
 
-        // Remove userId from update data to prevent changing ownership
         delete updateData.userId;
         
-        // Update the recipe
         const result = await collection.updateOne(
             { _id: objectId },
             { $set: updateData }
@@ -466,8 +473,4 @@ app.get('/recipes/:id', async (req, res) => {
     console.error('Error fetching recipe by ID:', error);
     res.status(500).json({ error: 'Server error' });
   }
-});
-
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}`);
 });
